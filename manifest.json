@@ -1,0 +1,9 @@
+{
+  "id": "mermaid-integrator",
+  "name": "Mermaid Integrator",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "A plugin that provides code completion for Mermaid code blocks and supports style metadata.",
+  "author": "fangface",
+  "isDesktopOnly": false
+}
