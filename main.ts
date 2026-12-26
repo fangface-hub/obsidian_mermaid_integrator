@@ -1,6 +1,6 @@
-import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
-import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { autocompletion, snippet, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import { EditorState, StateField, type Extension } from "@codemirror/state";
+import { EditorView, showPanel, type Panel } from "@codemirror/view";
 import {
     App,
     Editor,
@@ -9,7 +9,8 @@ import {
     Plugin,
     PluginSettingTab,
     TFile,
-    normalizePath
+    normalizePath,
+    setIcon
 } from "obsidian";
 
   declare const __MERMAID_INTEGRATOR_BUILD_ID__: string;
@@ -20,6 +21,7 @@ type MermaidDirection = "TD" | "LR";
 
 interface MermaidIntegratorSettings {
   defaultDirection: MermaidDirection;
+  showToolbar: boolean;
 }
 
 interface MermaidBlockInfo {
@@ -27,7 +29,8 @@ interface MermaidBlockInfo {
 }
 
 const DEFAULT_SETTINGS: MermaidIntegratorSettings = {
-  defaultDirection: "TD"
+  defaultDirection: "TD",
+  showToolbar: true
 };
 
 const FALLBACK_RETRY_MAX_ATTEMPTS = 30;
@@ -122,6 +125,54 @@ function isInsideMermaidFenceText(source: string, offset: number): boolean {
 
   return inMermaidFence;
 }
+
+interface ToolbarTemplate {
+  title: string;
+  icon: string;
+  template: string;
+}
+
+const MERMAID_TOOLBAR_TEMPLATES: readonly ToolbarTemplate[] = [
+  { title: "Flowchart", icon: "workflow", template: "flowchart TD\n  ${A}[${Start}] --> ${B}[${End}]\n" },
+  { title: "Sequence diagram", icon: "messages-square", template: "sequenceDiagram\n  participant ${A}\n  participant ${B}\n  ${A}->>${B}: ${message}\n" },
+  { title: "Class diagram", icon: "boxes", template: "classDiagram\n  class ${Name} {\n    +${field}\n    +${method}()\n  }\n" },
+  { title: "State diagram", icon: "toggle-right", template: "stateDiagram-v2\n  [*] --> ${State}\n  ${State} --> [*]\n" },
+  { title: "ER diagram", icon: "database", template: "erDiagram\n  ${CUSTOMER} ||--o{ ${ORDER} : places\n" },
+  { title: "Gantt chart", icon: "calendar-range", template: "gantt\n  title ${Title}\n  dateFormat YYYY-MM-DD\n  section ${Section}\n  ${Task} :a1, ${2025-01-01}, ${7d}\n" },
+  { title: "Pie chart", icon: "pie-chart", template: "pie title ${Title}\n  \"${A}\" : ${40}\n  \"${B}\" : ${60}\n" },
+  { title: "Node", icon: "square", template: "${id}[${label}]" },
+  { title: "Arrow", icon: "arrow-right", template: " --> " },
+  { title: "Subgraph", icon: "group", template: "subgraph ${title}\n  ${content}\nend\n" },
+  { title: "Note", icon: "sticky-note", template: "%% ${comment}" }
+];
+
+function mermaidToolbarPanel(view: EditorView): Panel {
+  const dom = createDiv({ cls: "mermaid-integrator-toolbar" });
+  for (const item of MERMAID_TOOLBAR_TEMPLATES) {
+    const button = dom.createEl("button", {
+      cls: "mermaid-integrator-toolbar-button",
+      attr: { "aria-label": item.title }
+    });
+    button.type = "button";
+    button.title = item.title;
+    setIcon(button, item.icon);
+    // Keep editor focus and selection when clicking.
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      const { from, to } = view.state.selection.main;
+      snippet(item.template)(view, null, from, to);
+      view.focus();
+    });
+  }
+  return { dom, top: true };
+}
+
+const mermaidToolbarExtension: Extension = StateField.define<boolean>({
+  create: (state) => isInsideMermaidFence(state, state.selection.main.head),
+  update: (value, tr) =>
+    tr.docChanged || tr.selection ? isInsideMermaidFence(tr.state, tr.state.selection.main.head) : value,
+  provide: (field) => showPanel.from(field, (active) => (active ? mermaidToolbarPanel : null))
+});
 
 const mermaidAutocompleteExtension: Extension = [
   autocompletion(),
@@ -304,6 +355,7 @@ export default class MermaidIntegratorPlugin extends Plugin {
   private fallbackRetryTimer: number | null = null;
   private fallbackSettleTimers: number[] = [];
   private wasInsideMermaidFence = false;
+  private readonly toolbarExtensions: Extension[] = [];
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -318,6 +370,8 @@ export default class MermaidIntegratorPlugin extends Plugin {
       debugLogPath: this.debugLogPath
     });
     this.registerEditorExtension(mermaidAutocompleteExtension);
+    this.refreshToolbarExtension();
+    this.registerEditorExtension(this.toolbarExtensions);
     this.registerEditorExtension(EditorView.updateListener.of((update) => {
       if (update.selectionSet && update.view.hasFocus) {
         this.handleMermaidFenceState(isInsideMermaidFence(update.state, update.state.selection.main.head), "editor_selection_change");
@@ -409,6 +463,15 @@ export default class MermaidIntegratorPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const loaded = (await this.loadData()) as Partial<MermaidIntegratorSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
+  }
+
+  // Mutates the registered extension array in place, then asks open editors to reconfigure.
+  refreshToolbarExtension(): void {
+    this.toolbarExtensions.length = 0;
+    if (this.settings.showToolbar) {
+      this.toolbarExtensions.push(mermaidToolbarExtension);
+    }
+    this.app.workspace.updateOptions();
   }
 
   async saveSettings(): Promise<void> {
@@ -656,6 +719,20 @@ class MermaidIntegratorSettingTab extends PluginSettingTab {
 
   getSettingDefinitions() {
     return [{
+      name: "Show template toolbar",
+      desc: "Show a toolbar of diagram templates while editing mermaid code blocks.",
+      render: (setting: import("obsidian").Setting) => {
+        setting.addToggle((toggle) => {
+          toggle
+            .setValue(this.plugin.settings.showToolbar)
+            .onChange(async (value: boolean) => {
+              this.plugin.settings.showToolbar = value;
+              await this.plugin.saveSettings();
+              this.plugin.refreshToolbarExtension();
+            });
+        });
+      }
+    }, {
       name: "Default flow direction",
       desc: "Direction used by the inserted Mermaid template.",
       render: (setting: import("obsidian").Setting) => {
