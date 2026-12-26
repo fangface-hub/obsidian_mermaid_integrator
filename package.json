@@ -1,19 +1,20 @@
 {
   "name": "obsidian-mermaid-integrator",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Obsidian plugin to assist editing Mermaid code blocks",
   "main": "main.js",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "build:debug": "node esbuild.config.mjs --debug",
     "dev": "node esbuild.config.mjs --watch",
-    "lint": "npm run lint:code && npm run lint:release",
+    "lint": "npm run lint:code && npm run lint:styles && npm run lint:release",
     "lint:fix": "eslint . --fix --max-warnings=0",
     "generate:release-notes": "node scripts/generate-release-notes.mjs",
     "version:major": "node scripts/bump-major-version.mjs",
     "version:minor": "node scripts/bump-minor-version.mjs",
     "version:patch": "node scripts/bump-patch-version.mjs",
     "lint:code": "eslint . --max-warnings=0",
+    "lint:styles": "node scripts/lint-styles.mjs",
     "lint:release": "node scripts/lint-release.mjs",
     "test": "node --test tests/*.test.cjs"
   },

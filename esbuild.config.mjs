@@ -19,7 +19,7 @@ const packageJson = fs.existsSync(packagePath)
 const buildVersion =
   (manifest && typeof manifest.version === "string" ? manifest.version : null) ??
   (packageJson && typeof packageJson.version === "string" ? packageJson.version : "unknown");
-const buildId = `${buildVersion}-${new Date().toISOString()}`;
+const buildId = buildVersion;
 const debugLogEnabled = watch || debug;
 
 const context = await esbuild.context({
