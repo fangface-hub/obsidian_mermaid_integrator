@@ -1,0 +1,27 @@
+.mermaid svg.mermaid-integrator-align {
+  display: block;
+}
+
+.mermaid svg.mermaid-integrator-align-left {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.mermaid svg.mermaid-integrator-align-center {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mermaid svg.mermaid-integrator-align-right {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.mermaid svg.mermaid-integrator-width {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+.mermaid svg.mermaid-integrator-zoom {
+  transform-origin: top left;
+}

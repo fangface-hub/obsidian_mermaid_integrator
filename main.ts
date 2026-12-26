@@ -1,5 +1,6 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState, type Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import {
     App,
     Editor,
@@ -7,7 +8,7 @@ import {
     Notice,
     Plugin,
     PluginSettingTab,
-    Setting,
+    TFile,
     normalizePath
 } from "obsidian";
 
@@ -210,53 +211,46 @@ function sanitizeCssValue(value: string): string {
   return value.replace(/[{}<>"']/g, "").trim();
 }
 
-function buildAlignDeclarations(alignValue: string): string[] {
+function applyAlignment(svg: SVGElement, alignValue: string): void {
   const normalized = alignValue.toLowerCase();
-  const declarations = ["display:block"];
-
-  if (normalized === "left") {
-    declarations.push("margin-left:0", "margin-right:auto");
-  } else if (normalized === "center") {
-    declarations.push("margin-left:auto", "margin-right:auto");
-  } else if (normalized === "right") {
-    declarations.push("margin-left:auto", "margin-right:0");
+  svg.addClass("mermaid-integrator-align");
+  svg.removeClass("mermaid-integrator-align-left", "mermaid-integrator-align-center", "mermaid-integrator-align-right");
+  if (normalized === "left" || normalized === "center" || normalized === "right") {
+    svg.addClass(`mermaid-integrator-align-${normalized}`);
   }
-
-  return declarations;
 }
 
 function applyMermaidMetadata(container: HTMLElement, metadata: MermaidMetadata): void {
-  const svgTarget = container.querySelector("svg") as SVGElement | null;
-  const containerStyles: string[] = [];
-  const svgStyles: string[] = [];
+  const svgTarget = container.querySelector("svg");
 
   if (metadata.align) {
     container.dataset.align = metadata.align;
-    svgStyles.push(...buildAlignDeclarations(metadata.align));
+    if (svgTarget) applyAlignment(svgTarget, metadata.align);
   }
 
   if (metadata.width) {
     container.dataset.width = metadata.width;
     if (metadata.width.toLowerCase() !== "original") {
       const normalizedWidth = sanitizeCssValue(metadata.width);
-      containerStyles.push(`width:${normalizedWidth}`);
-      svgStyles.push("width:100%", "max-width:none");
+      container.setCssProps({ width: normalizedWidth });
+      svgTarget?.addClass("mermaid-integrator-width");
     }
   }
 
   if (metadata.margin) {
     container.dataset.margin = metadata.margin;
-    containerStyles.push(`margin:${sanitizeCssValue(metadata.margin)}`);
+    container.setCssProps({ margin: sanitizeCssValue(metadata.margin) });
   }
 
   if (metadata.background) {
     container.dataset.background = metadata.background;
-    containerStyles.push(`background:${sanitizeCssValue(metadata.background)}`);
+    container.setCssProps({ background: sanitizeCssValue(metadata.background) });
   }
 
   if (metadata.zoom) {
     container.dataset.zoom = metadata.zoom;
-    svgStyles.push(`transform:scale(${sanitizeCssValue(metadata.zoom)})`, "transform-origin:top left");
+    svgTarget?.setCssProps({ transform: `scale(${sanitizeCssValue(metadata.zoom)})` });
+    svgTarget?.addClass("mermaid-integrator-zoom");
   }
 
   if (metadata.interactive) {
@@ -265,14 +259,6 @@ function applyMermaidMetadata(container: HTMLElement, metadata: MermaidMetadata)
 
   if (metadata.theme) {
     container.dataset.theme = metadata.theme;
-  }
-
-  if (containerStyles.length > 0) {
-    container.setAttr("style", containerStyles.join("; "));
-  }
-
-  if (svgTarget && svgStyles.length > 0) {
-    svgTarget.setAttr("style", svgStyles.join("; "));
   }
 }
 
@@ -308,7 +294,7 @@ function isEditorLike(value: unknown): value is Editor {
 }
 
 export default class MermaidIntegratorPlugin extends Plugin {
-  settings: MermaidIntegratorSettings;
+  settings: MermaidIntegratorSettings = { ...DEFAULT_SETTINGS };
   private debugLogPath = "";
   private debugLogQueue: Promise<void> = Promise.resolve();
   private readonly buildId = __MERMAID_INTEGRATOR_BUILD_ID__;
@@ -332,6 +318,11 @@ export default class MermaidIntegratorPlugin extends Plugin {
       debugLogPath: this.debugLogPath
     });
     this.registerEditorExtension(mermaidAutocompleteExtension);
+    this.registerEditorExtension(EditorView.updateListener.of((update) => {
+      if (update.selectionSet && update.view.hasFocus) {
+        this.handleMermaidFenceState(isInsideMermaidFence(update.state, update.state.selection.main.head), "editor_selection_change");
+      }
+    }));
 
     this.registerEvent(this.app.workspace.on("layout-change", () => {
       this.enqueueDebugLog("layout_change");
@@ -348,10 +339,6 @@ export default class MermaidIntegratorPlugin extends Plugin {
       this.wasInsideMermaidFence = false;
       this.enqueueDebugLog("file_open");
       this.scheduleFallbackApply("file_open");
-    }));
-
-    this.registerEvent(this.app.workspace.on("editor-selection-change", (editor) => {
-      this.handleEditorFenceStateTransition(editor, "editor_selection_change");
     }));
 
     this.registerEvent(this.app.workspace.on("editor-change", (editor) => {
@@ -505,7 +492,10 @@ export default class MermaidIntegratorPlugin extends Plugin {
       return;
     }
 
-    const current = this.isCursorInsideMermaidFence(editor);
+    this.handleMermaidFenceState(this.isCursorInsideMermaidFence(editor), source);
+  }
+
+  private handleMermaidFenceState(current: boolean, source: string): void {
     if (this.wasInsideMermaidFence && !current) {
       this.enqueueDebugLog("editor_leave_mermaid_fence", { source });
       this.scheduleFallbackApply("editor_leave_mermaid_fence");
@@ -611,7 +601,7 @@ export default class MermaidIntegratorPlugin extends Plugin {
 
     try {
       const file = this.app.vault.getAbstractFileByPath(filePath);
-      if (!file || !("extension" in file) || file.extension !== "md") {
+      if (!(file instanceof TFile) || file.extension !== "md") {
         this.enqueueDebugLog("fallback_read_failed", {
           reason,
           path: filePath,
@@ -664,42 +654,23 @@ class MermaidIntegratorSettingTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-
-    new Setting(containerEl)
-      .setName("Default flow direction")
-      .setDesc("Direction used by the inserted Mermaid template.")
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOption("TD", "Top to bottom (td)")
-          .addOption("LR", "Left to right (lr)")
-          .setValue(this.plugin.settings.defaultDirection)
-          .onChange(async (value: MermaidDirection) => {
-            this.plugin.settings.defaultDirection = value;
-            await this.plugin.saveSettings();
-          });
-      });
-  }
-
   getSettingDefinitions() {
-    return [
-      {
-        id: "defaultDirection",
-        title: "Default flow direction",
-        description: "Direction used by the inserted Mermaid template.",
-        type: "dropdown",
-        options: {
-          TD: "Top to bottom (td)",
-          LR: "Left to right (lr)"
-        },
-        value: this.plugin.settings.defaultDirection,
-        onChange: async (value: MermaidDirection) => {
-          this.plugin.settings.defaultDirection = value;
-          await this.plugin.saveSettings();
-        }
+    return [{
+      name: "Default flow direction",
+      desc: "Direction used by the inserted Mermaid template.",
+      render: (setting: import("obsidian").Setting) => {
+        setting.addDropdown((dropdown) => {
+          dropdown
+            .addOption("TD", "Top to bottom (td)")
+            .addOption("LR", "Left to right (lr)")
+            .setValue(this.plugin.settings.defaultDirection)
+            .onChange(async (value: string) => {
+              if (value !== "TD" && value !== "LR") return;
+              this.plugin.settings.defaultDirection = value;
+              await this.plugin.saveSettings();
+            });
+        });
       }
-    ];
+    }];
   }
 }
