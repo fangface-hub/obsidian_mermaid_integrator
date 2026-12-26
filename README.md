@@ -2,6 +2,8 @@
 
 An Obsidian plugin base that helps users edit Mermaid code blocks quickly.
 
+Requires Obsidian 1.16.0 or later.
+
 ## Features (current base)
 
 - Wrap current selection with a `mermaid` code block.
@@ -75,8 +77,7 @@ npm run dev
 
 `npm run dev` keeps debug logging enabled for diagnostics while developing.
 
-Copy `manifest.json` and `main.js` to your Obsidian vault plugin folder.
-If present, copy `styles.css` as well.
+Copy `manifest.json`, `main.js`, and `styles.css` to your Obsidian vault plugin folder.
 
 ## Lint
 
@@ -93,6 +94,8 @@ npm run lint:fix
 ```
 
 `npm run lint:fix` only applies ESLint auto-fixes and does not update version files.
+
+Run regression tests with `npm test`.
 
 ## Community Plugin Release
 
@@ -111,7 +114,7 @@ npm run lint:fix
 1. Attach the following 3 files as release assets:
    - `manifest.json`
    - `main.js`
-   - `styles.css` (optional, when the file exists)
+   - `styles.css`
 
 ## Version Management
 
