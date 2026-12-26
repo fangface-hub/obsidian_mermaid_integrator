@@ -70,7 +70,7 @@ test("the searchable direction setting renders the saved value and persists chan
   let saved = 0;
   const plugin = { settings: { defaultDirection: "LR" }, saveSettings: async () => { saved += 1; } };
   const tab = new MermaidIntegratorSettingTab({}, plugin);
-  const [definition] = tab.getSettingDefinitions();
+  const definition = tab.getSettingDefinitions().find((item) => item.name === "Default flow direction");
   let selected;
   let onChange;
   const dropdown = {

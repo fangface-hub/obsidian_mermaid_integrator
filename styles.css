@@ -25,3 +25,26 @@
 .mermaid svg.mermaid-integrator-zoom {
   transform-origin: top left;
 }
+
+.mermaid-integrator-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.mermaid-integrator-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+}
+
+.mermaid-integrator-toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}
