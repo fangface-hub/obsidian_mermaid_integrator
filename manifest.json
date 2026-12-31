@@ -1,7 +1,7 @@
 {
   "id": "mermaid-integrator",
   "name": "Mermaid Integrator",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "minAppVersion": "1.16.0",
   "description": "Provides code completion for Mermaid code blocks and supports style metadata such as alignment and size.",
   "author": "fangface",
