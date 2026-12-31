@@ -1,156 +1,89 @@
-# Obsidian Mermaid Integrator
+# Mermaid Integrator
 
-An Obsidian plugin base that helps users edit Mermaid code blocks quickly.
+Edit [Mermaid](https://mermaid.js.org/) diagrams in Obsidian faster: insert templates, wrap selections in Mermaid code blocks, and control the size and alignment of rendered diagrams with simple metadata.
 
-Requires Obsidian 1.16.0 or later.
+Requires Obsidian 1.16.0 or later. Works on desktop and mobile.
 
-## Features (current base)
+## Installation
 
-- Wrap current selection with a `mermaid` code block.
-- Insert a Mermaid flowchart template.
-- Configure default flow direction (`TD` or `LR`).
-- Parse `%% @meta` in Mermaid code blocks and apply styles to rendered diagrams.
+1. Open **Settings → Community plugins** and turn off Restricted mode.
+1. Click **Browse**, search for **Mermaid Integrator**, then click **Install**.
+1. Click **Enable**.
 
-## Mermaid metadata
+![Install the plugin from Community plugins](docs/images/install.png)
 
-You can embed style metadata in Mermaid line comments using `%% @meta`.
+## Usage
 
-```plaintext
+### 1. Wrap selected text in a Mermaid code block
+
+1. Select text in the editor.
+1. Open the command palette (`Ctrl/Cmd + P`).
+1. Run **Mermaid Integrator: Wrap selection with Mermaid code block**.
+
+![Wrap selection command](docs/images/wrap-selection.png)
+
+### 2. Insert a flowchart template
+
+1. Place the cursor where you want the diagram.
+1. Open the command palette and run **Mermaid Integrator: Insert Mermaid flowchart template**.
+
+![Insert flowchart template](docs/images/insert-template.png)
+
+The flow direction of the inserted template (top-to-bottom or left-to-right) follows your settings.
+
+### 3. Use the template toolbar
+
+While the cursor is inside a `mermaid` code block, a toolbar of diagram templates is shown. Click a button to insert that template.
+
+![Template toolbar](docs/images/toolbar.png)
+
+### 4. Style diagrams with `%% @meta`
+
+Add a `%% @meta` comment at the top of a Mermaid block to adjust how the diagram is rendered.
+
+````markdown
+```mermaid
 %% @meta data-align:center; data-width:80%; data-margin:0 auto;
 flowchart TD
    A[Start] --> B[End]
 ```
+````
 
-Syntax rules:
+![Rendered diagram with metadata](docs/images/meta.png)
 
-- Start the metadata line with `%% @meta`.
+Rules:
+
+- Start the line with `%% @meta`.
 - Write `key:value;` pairs.
-- Separate declarations with `;`.
-- Put metadata before Mermaid DSL lines.
-
-Supported metadata:
+- Put the metadata before the Mermaid code.
 
 | Metadata | Meaning | Example |
 | --- | --- | --- |
-| `data-align` | Horizontal alignment override for SVG placement. | `left`, `center`, `right` |
-| `data-width` | SVG width inside the container. When specified, responsive `max-width: 100%` is disabled for that diagram. | `80%`, `600px`, `original` |
-| `data-margin` | Outer margin for the diagram container. | `12px`, `0 auto` |
-| `data-background` | Background color for the diagram container. | `#fff` |
-| `data-zoom` | Diagram zoom scale. | `1.2` |
-| `data-interactive` | Adds `data-interactive` attribute to the rendered container. | `true` |
-| `data-theme` | Adds `data-theme` attribute to the rendered container. | `dark` |
+| `data-align` | Horizontal alignment of the diagram. | `left`, `center`, `right` |
+| `data-width` | Diagram width. Disables responsive `max-width: 100%` for that diagram. | `80%`, `600px`, `original` |
+| `data-margin` | Outer margin of the diagram container. | `12px`, `0 auto` |
+| `data-background` | Background color of the diagram container. | `#fff` |
+| `data-zoom` | Zoom scale. | `1.2` |
+| `data-interactive` | Adds a `data-interactive` attribute to the container. | `true` |
+| `data-theme` | Adds a `data-theme` attribute to the container. | `dark` |
 
-Notes:
+`data-width:original` keeps Mermaid's original width behavior.
 
-- `data-width:original` keeps Mermaid's original width behavior.
-- `data-theme` and `data-interactive` are exposed as HTML `data-*` attributes.
+## Settings
 
-## Build
+Open **Settings → Mermaid Integrator**.
 
-1. Install dependencies:
+![Settings](docs/images/settings.png)
 
-```sh
-npm install
-```
-
-1. Build:
-
-```sh
-npm run build
-```
-
-`npm run build` creates a release artifact with debug logging suppressed.
-
-To build with debug logging enabled:
-
-```sh
-npm run build:debug
-```
+| Setting | Description |
+| --- | --- |
+| Show template toolbar | Show the template toolbar while editing Mermaid code blocks. |
+| Default flow direction | Direction used by the inserted template: top to bottom (`TD`) or left to right (`LR`). |
 
 ## Development
 
-Watch mode:
+See [DEVELOPMENT.md](DEVELOPMENT.md) for build, lint, and release instructions.
 
-```sh
-npm run dev
-```
+## License
 
-`npm run dev` keeps debug logging enabled for diagnostics while developing.
-
-Copy `manifest.json`, `main.js`, and `styles.css` to your Obsidian vault plugin folder.
-
-## Lint
-
-Run lint checks:
-
-```sh
-npm run lint
-```
-
-Run lint checks with auto-fix:
-
-```sh
-npm run lint:fix
-```
-
-`npm run lint:fix` only applies ESLint auto-fixes and does not update version files.
-
-Run regression tests with `npm test`.
-
-## Community Plugin Release
-
-1. Verify `manifest.json` fields: `id`, `name`, `author`, `description`, and `version`.
-1. Run `npm run lint:fix`.
-1. Run `npm run lint` to verify the plugin meets Obsidian guidelines.
-1. Bump the version based on the type of release:
-   - For bug fixes (patch): `npm run version:patch`
-   - For new features (minor): `npm run version:minor`
-   - For breaking changes (major): `npm run version:major`
-
-   This updates `package.json`, `manifest.json`, and `versions.json` together.
-
-1. Run `npm run build` to generate `main.js`.
-1. Create a GitHub Release with the same tag as the `manifest.json` version.
-1. Attach the following 3 files as release assets:
-   - `manifest.json`
-   - `main.js`
-   - `styles.css`
-
-## Version Management
-
-This project follows [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
-
-### Version Bump Commands
-
-- Major version bump (breaking changes):
-
-```sh
-npm run version:major
-```
-
-- Minor version bump (new features):
-
-```sh
-npm run version:minor
-```
-
-- Patch version bump (bug fixes):
-
-```sh
-npm run version:patch
-```
-
-### What the version commands do
-
-Each version bump command automatically updates:
-
-- `package.json` - Package version
-- `manifest.json` - Plugin manifest version
-- `versions.json` - Version history with minimum Obsidian version
-
-## GitHub Actions (Release ZIP)
-
-- Workflow file: `.github/workflows/release-zip.yml`
-- Trigger (manual): `workflow_dispatch`
-- Output ZIP: `${id}-${version}.zip` containing `manifest.json`, `main.js`, `versions.json`, and `styles.css` when present
-- Output destination: uploaded as a workflow artifact
+See [LICENSE](LICENSE).
