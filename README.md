@@ -10,7 +10,7 @@ Requires Obsidian 1.16.0 or later. Works on desktop and mobile.
 1. Click **Browse**, search for **Mermaid Integrator**, then click **Install**.
 1. Click **Enable**.
 
-![Install the plugin from Community plugins](docs/images/install.png)
+![Mermaid Integrator enabled in Community plugins](docs/images/install.png)
 
 ## Usage
 
